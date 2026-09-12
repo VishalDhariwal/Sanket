@@ -1,6 +1,4 @@
 import { NextResponse } from 'next/server';
-import fs from 'fs';
-import path from 'path';
 
 export const dynamic = 'force-dynamic';
 
@@ -149,26 +147,8 @@ async function reverseGeocode(lat: number, lon: number): Promise<NormalizedLocat
 
 /** Safe server-side key resolution without exposing to client */
 function resolveMapKey(): string | null {
-  const envKey = process.env.NASA_FIRMS_MAP_KEY;
+  const envKey = process.env.NASA_FIRMS_MAP_KEY || process.env.FIRMS_MAP_KEY;
   if (envKey && envKey.trim()) return envKey.trim();
-
-  // Robust server-side fallback reading local env files if process.env hasn't reloaded
-  const candidateFiles = ['.env.local', '.env.local.txt', '.env'];
-  for (const filename of candidateFiles) {
-    try {
-      const filePath = path.resolve(process.cwd(), filename);
-      if (fs.existsSync(filePath)) {
-        const fileContent = fs.readFileSync(filePath, 'utf8');
-        const match = fileContent.match(/NASA_FIRMS_MAP_KEY\s*=\s*([^\r\n]+)/);
-        if (match && match[1].trim()) {
-          return match[1].trim();
-        }
-      }
-    } catch {
-      // Ignore file reading errors
-    }
-  }
-
   return null;
 }
 
