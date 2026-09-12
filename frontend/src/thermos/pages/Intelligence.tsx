@@ -54,7 +54,7 @@ import {
 } from "lucide-react";
 import { getHotspots, getAlerts, getRegistry, analyzeHotspot, createIncidentReport, classifyCoordinate, CoordinateClassificationResult, getRawFirmsCoordinates, RawFirmsCoordinate } from "../services/api";
 import { SOSButton } from "../components/SOSButton";
-import { IncidentCertificateModal } from "../components/IncidentCertificateModal";
+import { IncidentCertificateModal, isCropBurning } from "../components/IncidentCertificateModal";
 
 const MapLibreView = dynamic(
   () => import("../components/MapLibreView"),
@@ -1178,14 +1178,21 @@ export default function Intelligence() {
               </button>
 
               <div style={{ marginTop: "10px" }}>
-                <button
-                  type="button"
-                  className="button button--outline button--full"
-                  onClick={() => setReportOpen(true)}
-                  style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}
+                <div
+                  style={{
+                    fontSize: "11px",
+                    color: "rgba(255, 255, 255, 0.5)",
+                    backgroundColor: "rgba(255, 255, 255, 0.03)",
+                    border: "1px dashed rgba(255, 255, 255, 0.15)",
+                    borderRadius: "6px",
+                    padding: "8px 10px",
+                    textAlign: "center",
+                    lineHeight: 1.35,
+                    marginBottom: "8px",
+                  }}
                 >
-                  <FileText size={13} /> Geo-Verified Incident Report
-                </button>
+                  <span style={{ color: "#34d399", fontWeight: 600 }}>Crop Burning Certificate:</span> Classify this point above with SANKET AI to issue evidence.
+                </div>
 
                 <SOSButton
                   variant="full"
@@ -1356,13 +1363,44 @@ export default function Intelligence() {
                   {analysisLoading ? "Running Fast Inference…" : <><Zap size={14} /> Run Model Re-Inference</>}
                 </button>
 
-                <button
-                  type="button"
-                  className="button button--outline button--full"
-                  onClick={() => setReportOpen(true)}
-                >
-                  <FileText size={13} /> Geo-Verified Incident Report
-                </button>
+                {isCropBurning(selectedHotspot) ? (
+                  <button
+                    type="button"
+                    className="button button--full"
+                    onClick={() => setReportOpen(true)}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: "6px",
+                      background: "linear-gradient(135deg, #059669 0%, #047857 100%)",
+                      color: "#ffffff",
+                      border: "none",
+                      fontWeight: 600,
+                      padding: "8px 12px",
+                      borderRadius: "6px",
+                      cursor: "pointer",
+                      boxShadow: "0 4px 12px rgba(5, 150, 105, 0.3)",
+                    }}
+                  >
+                    <FileText size={13} /> Official Crop Burning Certificate
+                  </button>
+                ) : (
+                  <div
+                    style={{
+                      fontSize: "11px",
+                      color: "rgba(255, 255, 255, 0.45)",
+                      backgroundColor: "rgba(255, 255, 255, 0.03)",
+                      border: "1px dashed rgba(255, 255, 255, 0.12)",
+                      borderRadius: "6px",
+                      padding: "8px 10px",
+                      textAlign: "center",
+                      lineHeight: 1.35,
+                    }}
+                  >
+                    <span style={{ color: "#94a3b8", fontWeight: 600 }}>Certificate N/A:</span> Exclusively issued for verified Agricultural Crop Burning events.
+                  </div>
+                )}
 
                 {/* Emergency Fire SOS SMS Alert (Fast2SMS) */}
                 <SOSButton

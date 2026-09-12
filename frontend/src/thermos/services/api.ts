@@ -382,6 +382,7 @@ export async function analyzeHotspot(hotspot: Hotspot): Promise<AnalysisResult> 
         latency_ms: data.latency_ms
       };
     }
+    throw new Error(`Model inference failed with status ${res.status}`);
   } catch (err) {
     console.error("Real model classification error:", err);
     throw new Error(`Real model classification failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -561,8 +562,8 @@ export async function getRawFirmsCoordinates(): Promise<RawFirmsCoordinate[]> {
   }
 
   // Resilient fallback to authentic NASA FIRMS detections
-  const fallbackHotspots = await getMockHotspots();
-  return fallbackHotspots.map((m, idx): RawFirmsCoordinate => ({
+  const fallbackHotspots = await getHotspots();
+  return fallbackHotspots.map((m: Hotspot, idx: number): RawFirmsCoordinate => ({
     id: m.id || `FIRMS-${idx}`,
     latitude: m.latitude,
     longitude: m.longitude,
