@@ -1,5 +1,4 @@
 import type { AnalysisResult, AnomalyAlert, CanonicalClassification, FacilityRecord, FireEvent, Hotspot } from "../types/hotspot";
-import { getMockAlerts, getMockHotspots, mockAnalyzeHotspot, mockCreateGeoFence, mockCreateIncidentReport } from "./mockApi";
 
 const getApiBaseUrl = (): string => {
   if (typeof process !== "undefined" && process.env?.NEXT_PUBLIC_API_BASE_URL) {
@@ -291,11 +290,11 @@ export async function getHotspots(): Promise<Hotspot[]> {
       }
     }
   } catch (err) {
-    console.warn("FastAPI /api/v3/live unreachable, trying fallback:", err);
+    console.error("FastAPI /api/v3/live fetch error:", err);
   }
 
-  // 2. Fallback to bundled authentic NASA FIRMS detections
-  return getMockHotspots();
+  // Pure real data: return empty array if no live satellite detections available
+  return [];
 }
 
 export async function getAlerts(): Promise<AnomalyAlert[]> {
@@ -322,8 +321,10 @@ export async function getAlerts(): Promise<AnomalyAlert[]> {
         }));
       }
     }
-  } catch { }
-  return getMockAlerts();
+  } catch (err) {
+    console.error("FastAPI /api/v3/alerts fetch error:", err);
+  }
+  return [];
 }
 
 export async function getFireEvents(): Promise<FireEvent[]> {
@@ -381,10 +382,10 @@ export async function analyzeHotspot(hotspot: Hotspot): Promise<AnalysisResult> 
         latency_ms: data.latency_ms
       };
     }
-  } catch {
-    // fallback
+  } catch (err) {
+    console.error("Real model classification error:", err);
+    throw new Error(`Real model classification failed: ${err instanceof Error ? err.message : String(err)}`);
   }
-  return mockAnalyzeHotspot(hotspot);
 }
 
 export async function createGeoFence(hotspot: Hotspot, radiusKm: number) {
@@ -402,7 +403,7 @@ export async function createGeoFence(hotspot: Hotspot, radiusKm: number) {
           radius_km: radiusKm,
         },
       }),
-      signal: AbortSignal.timeout(3000),
+      signal: AbortSignal.timeout(4000),
     });
     if (res.ok) {
       const data = await res.json();
@@ -411,8 +412,11 @@ export async function createGeoFence(hotspot: Hotspot, radiusKm: number) {
       const priority = radiusKm > 10 ? "Priority 1 - Urgent" : "Priority 2 - Standard";
       return { radiusKm, settlements, exposure, priority, fenceId: data.geofence?.fence_id };
     }
-  } catch { }
-  return mockCreateGeoFence(radiusKm);
+    throw new Error(`Backend responded with HTTP ${res.status}`);
+  } catch (err) {
+    console.error("Real geofence creation error:", err);
+    throw new Error(`Failed to create geofence in PostgreSQL: ${err instanceof Error ? err.message : String(err)}`);
+  }
 }
 
 export async function createIncidentReport(hotspot: Hotspot) {
@@ -430,7 +434,7 @@ export async function createIncidentReport(hotspot: Hotspot) {
         summary: `FRP: ${hotspot.frp} MW observed by ${hotspot.satellite} at coordinates (${hotspot.latitude.toFixed(4)}, ${hotspot.longitude.toFixed(4)}).`,
         action_taken: "Logged into PostgreSQL persistent registry.",
       }),
-      signal: AbortSignal.timeout(3000),
+      signal: AbortSignal.timeout(4000),
     });
     if (res.ok) {
       const data = await res.json();
@@ -440,8 +444,11 @@ export async function createIncidentReport(hotspot: Hotspot) {
         generatedAt: data.report?.created_at || new Date().toISOString(),
       };
     }
-  } catch { }
-  return mockCreateIncidentReport(hotspot);
+    throw new Error(`Backend responded with HTTP ${res.status}`);
+  } catch (err) {
+    console.error("Real incident report creation error:", err);
+    throw new Error(`Failed to persist incident report to PostgreSQL: ${err instanceof Error ? err.message : String(err)}`);
+  }
 }
 
 export interface CoordinateClassificationResult {
