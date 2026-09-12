@@ -4,6 +4,7 @@ import React, { useRef, useState } from "react";
 import { X, Download, Printer, ShieldCheck, FileCode } from "lucide-react";
 import html2canvas from "html2canvas";
 import type { Hotspot } from "../types/hotspot";
+import { getApiBaseUrl } from "../services/api";
 
 interface IncidentCertificateModalProps {
   isOpen: boolean;
@@ -294,10 +295,7 @@ export function IncidentCertificateModal({ isOpen, onClose, hotspot }: IncidentC
         post_event_date: postEventDate,
       };
 
-      const baseUrl =
-        typeof window !== "undefined" && window.location?.hostname
-          ? `http://${window.location.hostname}:8000`
-          : "http://localhost:8000";
+      const baseUrl = getApiBaseUrl();
 
       const res = await fetch(`${baseUrl}/api/v3/reports/certificate-pdf`, {
         method: "POST",

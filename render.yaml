@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: sanket-backend
+    runtime: python
+    region: singapore
+    plan: free
+    buildCommand: "pip install -r backend/requirements.txt"
+    startCommand: "cd backend && uvicorn server:app --host 0.0.0.0 --port $PORT"
+    envVars:
+      - key: PORT
+        value: 10000
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: FIRMS_MAP_KEY
+        sync: false
+      - key: FAST2SMS_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: SANKET_POLL_ON_STARTUP
+        value: "1"
+      - key: SANKET_POLL_TTL_S
+        value: "1800"

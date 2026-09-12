@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { sendFireSOSAlert } from '../services/api';
 
 const SOSButton = ({ location = "Building B, Floor 2" }) => {
   const [loading, setLoading] = useState(false);
@@ -15,29 +16,7 @@ const SOSButton = ({ location = "Building B, Floor 2" }) => {
     setStatus('📡 Sending Emergency SMS Alerts...');
 
     try {
-      // Connects to SANKET backend on :8000 or fallback :5000
-      let response;
-      try {
-        response = await fetch('http://localhost:8000/api/send-fire-sos', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            numbers: targetNumbers,
-            location: location
-          })
-        });
-      } catch (e) {
-        response = await fetch('http://localhost:5000/api/send-fire-sos', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            numbers: targetNumbers,
-            location: location
-          })
-        });
-      }
-
-      const data = await response.json();
+      const data = await sendFireSOSAlert(targetNumbers, location);
 
       if (data.success) {
         setStatus(`✅ Real Emergency SMS dispatched to ${targetNumbers.length} contacts!`);
@@ -45,11 +24,12 @@ const SOSButton = ({ location = "Building B, Floor 2" }) => {
         setStatus(`❌ ${data.error || 'Failed to send SMS. Check Fast2SMS API key or balance.'}`);
       }
     } catch (err) {
-      setStatus('❌ Backend server connection error. Make sure SANKET backend is running on port 8000.');
+      setStatus('❌ Backend server connection error. Check network and backend deployment status.');
     } finally {
       setLoading(false);
     }
   };
+
 
   return (
     <div style={{ textAlign: 'center', margin: '10px auto', fontFamily: 'Arial, sans-serif' }}>

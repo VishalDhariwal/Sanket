@@ -1,16 +1,39 @@
 import type { AnalysisResult, AnomalyAlert, CanonicalClassification, FacilityRecord, FireEvent, Hotspot } from "../types/hotspot";
 
-const getApiBaseUrl = (): string => {
+export const getApiBaseUrl = (): string => {
+  // 1. Explicit environment variable takes precedence (e.g. set in Vercel to https://sanket-backend.onrender.com)
   if (typeof process !== "undefined" && process.env?.NEXT_PUBLIC_API_BASE_URL) {
-    return process.env.NEXT_PUBLIC_API_BASE_URL;
+    return process.env.NEXT_PUBLIC_API_BASE_URL.replace(/\/+$/, "");
   }
+
+  // 2. Client-side browser checks
   if (typeof window !== "undefined" && window.location?.hostname) {
-    return `http://${window.location.hostname}:8000`;
+    const { hostname, protocol } = window.location;
+    // Local development or private LAN
+    if (
+      hostname === "localhost" ||
+      hostname === "127.0.0.1" ||
+      hostname.startsWith("192.168.") ||
+      hostname.startsWith("10.") ||
+      hostname.endsWith(".local")
+    ) {
+      return `http://${hostname}:8000`;
+    }
+
+    // Production host on HTTPS (e.g. Vercel deployment):
+    // Avoid mixed content http:8000 by defaulting to same-origin relative proxy
+    if (protocol === "https:") {
+      return "";
+    }
+
+    return `http://${hostname}:8000`;
   }
+
   return "http://localhost:8000";
 };
 
-const API_BASE_URL = getApiBaseUrl();
+export const API_BASE_URL = getApiBaseUrl();
+
 
 // Helper for location name approximation from Indian coordinates
 function getRegionFromCoordinates(lat: number, lon: number): string {
