@@ -1,0 +1,152 @@
+{
+  "release": "SANKET_FIRETYPE_v1",
+  "generated_utc": "20260911_092541",
+  "generated_by": "F02_20260911_092541_firetype2",
+  "versions": {
+    "xgboost": "3.4.1",
+    "python": "3.13.15"
+  },
+  "classes": [
+    "CROP_RESIDUE",
+    "FOREST",
+    "PERSISTENT_INDUSTRIAL",
+    "SETTLEMENT_WASTE"
+  ],
+  "uncertain": "UNCERTAIN",
+  "abstain_below": 0.6,
+  "stage1": {
+    "file": "stage1_behaviour/model.json",
+    "classes": [
+      "CROP_RESIDUE",
+      "FOREST",
+      "BUILT_UP_PERSISTENT"
+    ],
+    "features": [
+      "frp_mean",
+      "frp_median",
+      "frp_peak",
+      "frp_p90",
+      "brightness_median",
+      "brightness_peak",
+      "night_fraction",
+      "n_events",
+      "n_observations",
+      "active_months_distinct",
+      "months_total",
+      "years_active",
+      "det_prior_365d_max",
+      "det_prior_365d_mean",
+      "det_prior_30d_mean",
+      "gap_days_mean",
+      "gap_days_median",
+      "obs_per_event",
+      "spread_km",
+      "products_mean",
+      "month_spread",
+      "season_entropy",
+      "burst_ratio",
+      "monsoon_share",
+      "peak_month_sin",
+      "peak_month_cos"
+    ],
+    "feature_order_matters": true,
+    "macro_f1": 0.7248,
+    "why": "Industrial and settlement are merged here because behaviour cannot separate them."
+  },
+  "stage2": {
+    "primary": {
+      "model": "I02_20260910_190424_production",
+      "where": "frac_built >= 0.1",
+      "roc": null,
+      "note": "the frozen industrial-vs-town model; lives in SANKET_RELEASE_v1"
+    },
+    "fallback": {
+      "file": "stage2_builtup/model.json",
+      "features": [
+        "frp_mean",
+        "frp_median",
+        "frp_peak",
+        "frp_p90",
+        "brightness_median",
+        "brightness_peak",
+        "night_fraction",
+        "n_events",
+        "n_observations",
+        "active_months_distinct",
+        "months_total",
+        "years_active",
+        "det_prior_365d_max",
+        "det_prior_365d_mean",
+        "det_prior_30d_mean",
+        "gap_days_mean",
+        "gap_days_median",
+        "obs_per_event",
+        "spread_km",
+        "products_mean",
+        "month_spread",
+        "season_entropy",
+        "burst_ratio",
+        "monsoon_share",
+        "peak_month_sin",
+        "peak_month_cos"
+      ],
+      "roc": 0.6576,
+      "where": "cells I02 cannot score"
+    },
+    "thresholds_by_source": {
+      "i02": null,
+      "behaviour": 0.531458
+    },
+    "use_i02": false,
+    "note": "Each source is thresholded on its own score distribution. Never apply one threshold across both - they are different models."
+  },
+  "offshore": {
+    "rule": "lc_valid_fraction <= 0.05",
+    "note": "mask, never predicted"
+  },
+  "live": {
+    "tier1": {
+      "when": "detection snaps to a cell in cell_types.parquet",
+      "gives": [
+        "CROP_RESIDUE",
+        "FOREST",
+        "PERSISTENT_INDUSTRIAL",
+        "SETTLEMENT_WASTE",
+        "UNCERTAIN"
+      ],
+      "how": "read fire_type, or re-run stage1+stage2 on fresh behaviour"
+    },
+    "tier2": {
+      "when": "no cell within 1 km - a new location",
+      "gives": [
+        "CROP_RESIDUE",
+        "FOREST",
+        "PERSISTENT_SOURCE_LIKELY",
+        "UNCERTAIN"
+      ],
+      "how": "context rule: nearest characterised cell land cover + season + day/night",
+      "coverage": 0.9671,
+      "agreement": 0.9971,
+      "note": "a stated rule, NOT a model prediction. Tag it so nobody mistakes it for one."
+    }
+  },
+  "measured": {
+    "stage1_macro_f1": 0.7248,
+    "chain_macro_f1": 0.5964,
+    "chain_per_class_f1": {
+      "CROP_RESIDUE": 0.9386,
+      "FOREST": 0.5343,
+      "PERSISTENT_INDUSTRIAL": 0.4764,
+      "SETTLEMENT_WASTE": 0.4363
+    },
+    "run28_single_stage_macro_f1": 0.5842,
+    "protocol": "5-fold geographic block holdout at 2.0 degrees"
+  },
+  "limits": [
+    "Labels are SILVER tier - rule-derived from land cover and OSM, not human-verified.",
+    "SETTLEMENT_WASTE is contaminated: OSM misses industry, so some of those cells ARE industrial.",
+    "Classifies a recurring CELL, never a single detection.",
+    "Brick kilns have no class - no independent label exists. Seasonality is exposed instead.",
+    "Tier 2 is a rule with a measured agreement rate, not a validated model."
+  ]
+}

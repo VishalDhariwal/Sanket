@@ -22,5 +22,6 @@ ENV PYTHONUNBUFFERED=1
 
 EXPOSE 8000
 
-# Start production uvicorn server
-CMD ["uvicorn", "server:app", "--host", "0.0.0.0", "--port", "8000"]
+# Start production uvicorn server with dynamic port binding for Render / Cloud hosts
+CMD ["sh", "-c", "uvicorn server:app --host 0.0.0.0 --port ${PORT:-8000}"]
+
