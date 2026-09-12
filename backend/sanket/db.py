@@ -31,12 +31,25 @@ def get_pool() -> pool.SimpleConnectionPool | None:
     global _POOL
     if _POOL is None:
         try:
+            dsn = config.DATABASE_URL
+            # Remote Supabase and cloud Postgres require SSL
+            if ("supabase.co" in dsn or "supabase.com" in dsn) and "sslmode" not in dsn:
+                sep = "&" if "?" in dsn else "?"
+                dsn = f"{dsn}{sep}sslmode=require"
+
             _POOL = pool.SimpleConnectionPool(
                 minconn=1,
                 maxconn=10,
-                dsn=config.DATABASE_URL
+                dsn=dsn
             )
-            log.info("PostgreSQL connection pool established to %s", config.DATABASE_URL)
+            # Mask password in log output
+            masked = dsn
+            if "@" in masked and ":" in masked:
+                prefix, _, rest = masked.partition("@")
+                scheme, _, creds = prefix.partition("://")
+                user, _, _ = creds.partition(":")
+                masked = f"{scheme}://{user}:****@{rest}"
+            log.info("PostgreSQL connection pool established: %s", masked)
         except Exception as exc:  # noqa: BLE001
             log.warning("PostgreSQL connection pool could not be initialized: %s", exc)
             _POOL = None
