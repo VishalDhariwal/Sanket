@@ -1,0 +1,8 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pandas>=2.0
+numpy>=1.26
+pyarrow>=14
+requests>=2.31
+scikit-learn==1.6.1   # MUST match the version that wrote anomaly/model.pkl (see contract.json)
+xgboost>=3.0
