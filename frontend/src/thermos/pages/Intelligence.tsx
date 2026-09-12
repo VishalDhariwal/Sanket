@@ -53,7 +53,6 @@ import {
   Target,
 } from "lucide-react";
 import { getHotspots, getAlerts, getRegistry, analyzeHotspot, createIncidentReport, classifyCoordinate, CoordinateClassificationResult, getRawFirmsCoordinates, RawFirmsCoordinate } from "../services/api";
-import { mockHotspots } from "../data/mockHotspots";
 import { SOSButton } from "../components/SOSButton";
 import { IncidentCertificateModal } from "../components/IncidentCertificateModal";
 
