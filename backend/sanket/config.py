@@ -121,9 +121,12 @@ CORS_ORIGINS = [
     ).split(",") if o.strip()
 ]
 
-# PostgreSQL Database Configuration
-DATABASE_URL = os.environ.get(
-    "DATABASE_URL",
-    "postgresql://vishaldhariwal@localhost:5432/sanket_db"
+# PostgreSQL / Supabase Database Configuration
+DATABASE_URL = (
+    os.environ.get("DATABASE_URL")
+    or os.environ.get("SUPABASE_DB_URL")
+    or os.environ.get("SUPABASE_URL_POSTGRES")
+    or "postgresql://vishaldhariwal@localhost:5432/sanket_db"
 )
+
 
