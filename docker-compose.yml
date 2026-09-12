@@ -1,0 +1,36 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: sanket-backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - PORT=8000
+      - FIRMS_MAP_KEY=${FIRMS_MAP_KEY:-}
+      - SANKET_CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
+    volumes:
+      - ./backend/artifacts:/app/artifacts
+      - ./SANKET_RELEASE_v1:/app/SANKET_RELEASE_v1:ro
+      - ./SANKET_SERVING_PACK_v1:/app/SANKET_SERVING_PACK_v1:ro
+      - ./SANKET_FIRETYPE_v1:/app/SANKET_FIRETYPE_v1:ro
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v3/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: sanket-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
+    depends_on:
+      - backend
