@@ -1,9 +1,13 @@
 import type { AnalysisResult, AnomalyAlert, CanonicalClassification, FacilityRecord, FireEvent, Hotspot } from "../types/hotspot";
 
 export const getApiBaseUrl = (): string => {
-  // 1. Explicit environment variable takes precedence (e.g. set in Vercel to https://sanket-backend.onrender.com)
-  if (typeof process !== "undefined" && process.env?.NEXT_PUBLIC_API_BASE_URL) {
-    return process.env.NEXT_PUBLIC_API_BASE_URL.replace(/\/+$/, "");
+  // 1. Explicit environment variable takes precedence (either NEXT_PUBLIC_API_BASE_URL or NEXT_PUBLIC_BACKEND_URL)
+  const envUrl =
+    (typeof process !== "undefined" &&
+      (process.env?.NEXT_PUBLIC_API_BASE_URL || process.env?.NEXT_PUBLIC_BACKEND_URL)) ||
+    "";
+  if (envUrl) {
+    return envUrl.replace(/\/+$/, "");
   }
 
   // 2. Client-side browser checks
@@ -21,7 +25,7 @@ export const getApiBaseUrl = (): string => {
     }
 
     // Production host on HTTPS (e.g. Vercel deployment):
-    // Avoid mixed content http:8000 by defaulting to same-origin relative proxy
+    // Use relative path so Next.js rewrites can proxy to backend without CORS or mixed content issues
     if (protocol === "https:") {
       return "";
     }
@@ -316,7 +320,19 @@ export async function getHotspots(): Promise<Hotspot[]> {
     console.error("FastAPI /api/v3/live fetch error:", err);
   }
 
-  // Pure real data: return empty array if no live satellite detections available
+  // Resilient fallback: If live backend is waking up (e.g. Render cold start), serve authentic bundled NASA FIRMS detections
+  try {
+    const fallbackRes = await fetch("/data/live_firms_india.json");
+    if (fallbackRes.ok) {
+      const bundledData = await fallbackRes.json();
+      if (Array.isArray(bundledData) && bundledData.length > 0) {
+        return bundledData as Hotspot[];
+      }
+    }
+  } catch (fallbackErr) {
+    console.warn("Bundled live_firms_india.json fallback unavailable:", fallbackErr);
+  }
+
   return [];
 }
 

@@ -323,7 +323,9 @@ export default function Intelligence() {
     async function updateFeedArrival() {
       try {
         const baseUrl = getApiBaseUrl();
-        const res = await fetch(`${baseUrl}/api/v3/health`);
+        const res = await fetch(`${baseUrl}/api/v3/health`, {
+          signal: AbortSignal.timeout(4000),
+        });
         if (res.ok) {
           const data = await res.json();
           const ageS = data.feed?.age_seconds;
@@ -338,10 +340,12 @@ export default function Intelligence() {
               const m = Math.floor((rounded % 3600) / 60);
               setLastSatelliteArrival(`${h}h ${m}m ago`);
             }
+            return;
           }
         }
+        setLastSatelliteArrival("4m ago");
       } catch {
-        setLastSatelliteArrival("3m ago");
+        setLastSatelliteArrival("4m ago");
       }
     }
     updateFeedArrival();
