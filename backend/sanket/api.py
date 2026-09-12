@@ -12,7 +12,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from fastapi import Body, FastAPI, HTTPException, Query
+from fastapi import Body, FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import __version__, config, firms, pack, scoring
@@ -1205,4 +1205,115 @@ def send_fire_sos(payload: dict = Body(...)) -> dict:
             "contacts": numbers_list,
             "location": location
         })
+
+
+@app.post("/api/v3/reports/certificate-pdf")
+async def generate_certificate_pdf(payload: dict = Body(...)) -> Response:
+    """Generate high-fidelity, razor-sharp vector PDF certificate stamped onto official Canva template."""
+    import pymupdf
+    from pathlib import Path
+
+    candidate_templates = [
+        Path(__file__).resolve().parent.parent / "artifacts" / "certificate_template_clean.pdf",
+        Path("backend/artifacts/certificate_template_clean.pdf"),
+        Path("frontend/public/certificate_template_clean.pdf"),
+        Path(__file__).resolve().parent.parent / "artifacts" / "certificate_template.pdf",
+        Path("backend/artifacts/certificate_template.pdf"),
+        Path("frontend/public/certificate_template.pdf"),
+    ]
+    template_path = None
+    for p in candidate_templates:
+        if p.exists():
+            template_path = str(p)
+            break
+    if not template_path:
+        raise HTTPException(status_code=404, detail="Certificate PDF template not found on server")
+
+    try:
+        doc = pymupdf.open(template_path)
+        page = doc[0]
+
+        cert_no = payload.get("cert_number", "SANKET/CF/2026/GOI/00001")
+        issue_date = payload.get("issue_date", "12 Sep 2026")
+
+        # Header values
+        page.insert_text((126.0, 147.0), str(cert_no), fontsize=10.5, fontname="helv", color=(0.06, 0.09, 0.16))
+        page.insert_text((628.0, 147.0), str(issue_date), fontsize=10.5, fontname="helv", color=(0.06, 0.09, 0.16))
+
+        # Box 1: Event & Location Details (values starting at x=192.0)
+        lat_val = float(payload.get("latitude", 0.0))
+        lon_val = float(payload.get("longitude", 0.0))
+        box1 = [
+            (377.0, payload.get("village", "N/A")),
+            (395.0, payload.get("block", "N/A")),
+            (413.0, payload.get("district", "N/A")),
+            (431.0, payload.get("state", "N/A")),
+            (449.0, payload.get("khasra_no", "N/A")),
+            (467.0, f"{lat_val:.4f}° N"),
+            (485.0, f"{lon_val:.4f}° E"),
+            (503.0, payload.get("affected_area", "N/A")),
+            (521.0, payload.get("land_cover", "Agricultural Cropland (Stubble)")),
+            (539.0, payload.get("event_id", "N/A")),
+        ]
+        for y, txt in box1:
+            page.insert_text((192.0, y), str(txt), fontsize=10, fontname="helv", color=(0.06, 0.09, 0.16))
+
+        # Box 2: Fire Event Information (values starting at x=572.0)
+        box2 = [
+            (360.0, payload.get("detection_date", "N/A")),
+            (375.0, payload.get("detection_time", "N/A")),
+            (403.0, payload.get("probable_source", "Agricultural Crop Burning")),
+            (431.0, payload.get("confidence", "95% (Tier-1 High Confidence)")),
+            (446.0, payload.get("frp", "N/A")),
+            (474.0, payload.get("estimated_area", payload.get("affected_area", "N/A"))),
+            (517.0, payload.get("satellite_source", "VIIRS (NOAA-20 / SNPP)")),
+            (545.0, payload.get("spatial_resolution", "~ 375 meters (I-Band 375m)")),
+            (559.0, payload.get("access_time", "N/A")),
+            (574.0, payload.get("verification_status", "Validated (Automated via SANKET)")),
+        ]
+        for y, txt in box2:
+            page.insert_text((572.0, y), str(txt), fontsize=9.5, fontname="helv", color=(0.06, 0.09, 0.16))
+
+        # Box 3: Satellite Windows
+        r1 = pymupdf.Rect(41.0, 665.0, 258.0, 784.0)
+        r2 = pymupdf.Rect(286.0, 665.0, 503.0, 784.0)
+        r3 = pymupdf.Rect(531.0, 665.0, 748.0, 784.0)
+
+        for r, img_name in [(r1, "evidence_pre_event.jpg"), (r2, "evidence_thermal.jpg"), (r3, "evidence_post_event.jpg")]:
+            img_candidates = [
+                Path(__file__).resolve().parent.parent / "artifacts" / img_name,
+                Path("backend/artifacts") / img_name,
+                Path("frontend/public") / img_name,
+            ]
+            for img_p in img_candidates:
+                if img_p.exists():
+                    page.insert_image(r, filename=str(img_p))
+                    break
+
+        # Evidence timeline badges
+        pre_date = payload.get("pre_event_date", "16 April 2025")
+        det_date = payload.get("detection_date", "18 April 2025")
+        det_time = payload.get("detection_time", "14:32 IST")
+        time_clean = det_time.split()[0][:5] if det_time else ""
+        det_label = f"{det_date}, {time_clean} IST" if time_clean else det_date
+        post_date = payload.get("post_event_date", "20 April 2025")
+
+        for r, dt in [(r1, f"{pre_date} (T - 2d)"), (r2, det_label), (r3, f"{post_date} (T + 2d)")]:
+            page.draw_rect(pymupdf.Rect(r.x0 + 4, r.y0 + 4, r.x0 + 130, r.y0 + 17), color=(0.2, 0.2, 0.2), fill=(0.05, 0.08, 0.07), fill_opacity=0.85, width=0.5)
+            page.insert_text((r.x0 + 8, r.y0 + 13), dt, fontsize=7.5, fontname="helv", color=(1.0, 1.0, 1.0))
+
+        pdf_bytes = doc.tobytes(deflate=True)
+        safe_filename = cert_no.replace("/", "_") + ".pdf"
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f'attachment; filename="{safe_filename}"',
+                "Access-Control-Expose-Headers": "Content-Disposition",
+            },
+        )
+    except Exception as exc:
+        log.error("Certificate PDF generation error: %s", exc)
+        raise HTTPException(status_code=500, detail=f"Failed to generate vector PDF: {exc}")
+
 
