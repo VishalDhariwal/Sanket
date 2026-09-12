@@ -1,0 +1,19 @@
+{
+  "features": [
+    "frp_ratio",
+    "frp_z",
+    "bright_delta",
+    "bright_z",
+    "night_delta",
+    "obs_ratio",
+    "frp_ratio_90d",
+    "recent_activity_share"
+  ],
+  "sufficient_history": {
+    "min_prior_detections": 50,
+    "min_months": 6
+  },
+  "anomaly_threshold": 0.70,
+  "contamination": 0.05,
+  "facility_radius_m": 750
+}

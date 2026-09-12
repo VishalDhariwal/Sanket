@@ -1,0 +1,72 @@
+{
+  "pack": "SANKET_SERVING_PACK_v1",
+  "generated_utc": "20260911_050444",
+  "generated_by": "S01_20260911_050444_serving",
+  "models": {
+    "classifier": "I02_20260910_190424_production",
+    "anomaly": "M01_20260910_190103_iforest",
+    "release_required": "SANKET_RELEASE_v1 (contract.json defines the feature order)"
+  },
+  "baseline_cutoff": "2025-12-31 22:36:00+00:00",
+  "serving_split": "test",
+  "counts": {
+    "cells": 17447,
+    "facilities": 2583,
+    "servable_facilities": 192,
+    "facility_cells": 3715
+  },
+  "thresholds": {
+    "classifier": 0.5,
+    "anomaly": 0.70
+  },
+  "sufficient_history": {
+    "min_prior_detections": 50,
+    "min_months": 6
+  },
+  "facility_radius_m": 750,
+  "cell_lookup": {
+    "method": "BallTree haversine on cells.parquet lat/lon",
+    "max_snap_m": 1000,
+    "no_match_status": "NEW_LOCATION",
+    "note": "A detection that snaps to no cell has no multi-year history and MUST NOT be scored by the classifier. Report NEW_LOCATION."
+  },
+  "event_assembly": {
+    "why": "The anomaly model's inputs describe an EVENT, not one pixel. Scoring a raw detection sets observation_count=1 and forces night_fraction_event to 0 or 1, distorting two of the eight features.",
+    "rule": "group live detections by (facility_id, date(acq_datetime)) then aggregate",
+    "aggregate": {
+      "frp_mean": "mean(frp)",
+      "brightness_mean": "mean(brightness)",
+      "observation_count": "count(*)",
+      "night_fraction_event": "mean(is_night)"
+    }
+  },
+  "anomaly_inputs_from_pack": [
+    "base_frp_median",
+    "base_frp_sd",
+    "base_bright_median",
+    "base_bright_sd",
+    "base_night",
+    "base_obs",
+    "base_frp_median_90d",
+    "prior_90d",
+    "prior_detections"
+  ],
+  "verification": {
+    "recent_events": 7997,
+    "base_anomaly_rate": 0.069,
+    "injected_5x_rate": 0.8488,
+    "pass": true,
+    "classifier_sanity": false
+  },
+  "distribution_shift": {
+    "n_over_0.25": 12,
+    "worst": 1.336
+  },
+  "limits": [
+    "Cell scores are a RANKING. Do not present them as calibrated probabilities.",
+    "A facility marked servable=false cannot be judged against itself. Say INSUFFICIENT_HISTORY.",
+    "The anomaly detector's floor is about 3x. A 2x step is not detectable.",
+    "Cell features are a snapshot of the serving split and go stale. Re-run this notebook to refresh.",
+    "Labels behind the classifier are SILVER tier (rule-derived from OSM proximity)."
+  ]
+}

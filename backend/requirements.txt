@@ -6,3 +6,7 @@ pyarrow>=14
 requests>=2.31
 scikit-learn==1.6.1   # MUST match the version that wrote anomaly/model.pkl (see contract.json)
 xgboost>=3.0
+pymupdf>=1.24.0
+psycopg2-binary>=2.9.9
+pydantic>=2.0
+

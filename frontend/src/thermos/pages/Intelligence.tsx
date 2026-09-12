@@ -52,7 +52,7 @@ import {
   Crosshair,
   Target,
 } from "lucide-react";
-import { getHotspots, getAlerts, getRegistry, analyzeHotspot, createIncidentReport, classifyCoordinate, CoordinateClassificationResult, getRawFirmsCoordinates, RawFirmsCoordinate } from "../services/api";
+import { getHotspots, getAlerts, getRegistry, analyzeHotspot, createIncidentReport, classifyCoordinate, CoordinateClassificationResult, getRawFirmsCoordinates, RawFirmsCoordinate, getApiBaseUrl } from "../services/api";
 import { SOSButton } from "../components/SOSButton";
 import { IncidentCertificateModal, isCropBurning } from "../components/IncidentCertificateModal";
 
@@ -322,8 +322,8 @@ export default function Intelligence() {
   useEffect(() => {
     async function updateFeedArrival() {
       try {
-        const host = typeof window !== "undefined" && window.location?.hostname ? window.location.hostname : "localhost";
-        const res = await fetch(`http://${host}:8000/api/v3/health`);
+        const baseUrl = getApiBaseUrl();
+        const res = await fetch(`${baseUrl}/api/v3/health`);
         if (res.ok) {
           const data = await res.json();
           const ageS = data.feed?.age_seconds;
