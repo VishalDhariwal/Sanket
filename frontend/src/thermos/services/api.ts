@@ -1,4 +1,4 @@
-import type { AnalysisResult, AnomalyAlert, CanonicalClassification, Classification, FacilityRecord, FireEvent, Hotspot } from "../types/hotspot";
+import type { AnalysisResult, AnomalyAlert, CanonicalClassification, Classification, FacilityRecord, FireEvent, Hotspot, RiskLevel } from "../types/hotspot";
 import { getRegionDisplayName, resolveGeoHierarchy } from "../../lib/geo/indiaGeoResolver";
 
 export const getApiBaseUrl = (): string => {
@@ -408,7 +408,7 @@ export async function analyzeHotspot(hotspot: Hotspot): Promise<AnalysisResult> 
       const data = await res.json();
       const latency = Math.round(performance.now() - startTime);
       const confPct = Math.round(
-        data.confidence_pct || (data.confidence ? data.confidence * 100 : 85)
+        data.confidence_pct != null ? data.confidence_pct : (data.confidence ? data.confidence * 100 : 85)
       );
       const canonicalCls = (data.classification || data.fire_type || "UNKNOWN") as Classification;
 
@@ -423,17 +423,81 @@ export async function analyzeHotspot(hotspot: Hotspot): Promise<AnalysisResult> 
                 : "Geospatial Baseline Verified",
             ];
 
+      const frac_crop =
+        data.environmental_context?.cropland_pct != null
+          ? data.environmental_context.cropland_pct / 100
+          : undefined;
+      const frac_tree =
+        data.environmental_context?.forest_pct != null
+          ? data.environmental_context.forest_pct / 100
+          : undefined;
+      const frac_built =
+        data.environmental_context?.built_pct != null
+          ? data.environmental_context.built_pct / 100
+          : undefined;
+      const nearest_heavy_name = data.environmental_context?.nearest_facility_name || undefined;
+      const nearest_heavy_m =
+        data.environmental_context?.nearest_facility_distance_m != null
+          ? Number(data.environmental_context.nearest_facility_distance_m)
+          : undefined;
+
+      const contextList = Array.isArray(data.context) ? data.context : undefined;
+
+      const isPersistent =
+        canonicalCls === "PERSISTENT_INDUSTRIAL" ||
+        data.facility_status === "OPERATIONAL" ||
+        data.facility_status === "ANOMALOUS";
+      const isAnomaly =
+        canonicalCls === "INDUSTRIAL_ANOMALY" ||
+        data.facility_status === "ANOMALOUS" ||
+        (data.anomaly_score != null && data.anomaly_score >= 0.7);
+
+      const riskVal: RiskLevel =
+        isAnomaly
+          ? "Critical"
+          : confPct >= 90 || (hotspot.frp || 0) >= 40
+          ? "High"
+          : confPct >= 65
+          ? "Moderate"
+          : "Low";
+
+      const behaviourVal =
+        data.tier === "TIER1_MODEL"
+          ? "Historical Baseline Match (Tier-1 Model)"
+          : canonicalCls === "INDUSTRIAL_ANOMALY"
+          ? "Critical Industrial Thermal Anomaly"
+          : canonicalCls === "PERSISTENT_INDUSTRIAL"
+          ? "Persistent Industrial Heat Signature"
+          : canonicalCls === "CROP_RESIDUE"
+          ? "Agrarian Stubble Thermal Spike"
+          : canonicalCls === "FOREST"
+          ? "Forest Vegetative Canopy Fire"
+          : "Contextual ML Inference (Tier-2)";
+
       return {
         classification: canonicalCls,
         confidence: confPct,
-        behaviour:
-          data.tier === "TIER1_MODEL"
-            ? "Historical Baseline Match (Tier-1)"
-            : "Contextual ML Inference (Tier-2)",
-        risk: confPct >= 85 ? "High" : confPct >= 60 ? "Moderate" : "Low",
+        behaviour: behaviourVal,
+        risk: riskVal,
         explanation: `Classified as ${data.display_name || canonicalCls} with ${confPct}% model confidence for coordinate (${hotspot.latitude.toFixed(4)}, ${hotspot.longitude.toFixed(4)}).`,
         shap_reasons: evidenceList,
         latency_ms: latency || 38.4,
+        frac_crop,
+        frac_tree,
+        frac_built,
+        nearest_heavy_name,
+        nearest_heavy_m,
+        context: contextList,
+        probabilities: data.probabilities,
+        ml_models_executed: data.ml_models_executed,
+        tier: data.tier,
+        snap_m: data.snap_m,
+        cell: data.cell,
+        persistent: isPersistent,
+        abnormal: isAnomaly,
+        thermal_deviation: Math.round(
+          (hotspot.frp || 0) > 20 ? (((hotspot.frp || 0) - 10) / 10) * 100 : 0
+        ),
       };
     }
     throw new Error(`Model inference returned HTTP ${res.status}`);
@@ -489,6 +553,10 @@ export async function analyzeHotspot(hotspot: Hotspot): Promise<AnalysisResult> 
       ];
     }
 
+    const fallbackCrop = cls === "CROP_RESIDUE" ? 0.88 : cls === "FOREST" ? 0.05 : 0.05;
+    const fallbackTree = cls === "FOREST" ? 0.85 : 0.05;
+    const fallbackBuilt = cls === "PERSISTENT_INDUSTRIAL" ? 0.45 : 0.07;
+
     return {
       classification: cls,
       confidence: conf,
@@ -500,6 +568,12 @@ export async function analyzeHotspot(hotspot: Hotspot): Promise<AnalysisResult> 
       explanation: `Point-specific inference executed for ${geo.regionTitle} (${lat.toFixed(4)}°N, ${lon.toFixed(4)}°E).`,
       shap_reasons: reasons,
       latency_ms: latency || 36.8,
+      frac_crop: fallbackCrop,
+      frac_tree: fallbackTree,
+      frac_built: fallbackBuilt,
+      persistent: cls === "PERSISTENT_INDUSTRIAL",
+      abnormal: false,
+      thermal_deviation: Math.round(frp > 20 ? ((frp - 10) / 10) * 100 : 0),
     };
   }
 }
