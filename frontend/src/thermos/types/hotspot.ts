@@ -123,6 +123,26 @@ export interface AnalysisResult {
   explanation: string;
   shap_reasons?: string[];
   latency_ms?: number;
+  frac_crop?: number;
+  frac_tree?: number;
+  frac_built?: number;
+  nearest_heavy_name?: string;
+  nearest_heavy_m?: number;
+  context?: ContextEntity[];
+  tier?: string;
+  snap_m?: number;
+  cell?: string;
+  persistent?: boolean;
+  abnormal?: boolean;
+  thermal_deviation?: number;
+  probabilities?: {
+    crop_residue?: number;
+    forest?: number;
+    built_up?: number;
+    stage2_industrial?: number;
+    sanket_classifier_prob?: number;
+  };
+  ml_models_executed?: string[];
 }
 
 // Canonical display helpers

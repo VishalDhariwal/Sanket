@@ -123,7 +123,7 @@ export function Earth() {
     document.body.style.cursor = "grabbing";
   };
 
-  useFrame((state) => {
+  useFrame((state, delta) => {
     const p = scrollStore.getSmoothed();
     const time = state.clock.getElapsedTime();
 
@@ -158,6 +158,14 @@ export function Earth() {
         velPitchRef.current *= 0.90;
       } else {
         velPitchRef.current = 0;
+      }
+
+      // Automatic idle planetary rotation (~2x faster idle speed: 0.030 rad/s)
+      // Smooth, frame-rate independent via delta; fades cleanly as scroll targeting takes over (p < 0.25)
+      if (p < 0.25 || p >= 1.65) {
+        const safeDelta = Math.min(delta, 0.1);
+        const idleFade = THREE.MathUtils.clamp(1 - p / 0.25, 0, 1);
+        manualYawRef.current += safeDelta * 0.030 * idleFade;
       }
     }
 
@@ -237,8 +245,8 @@ export function Earth() {
             emissiveMap={nightMap}
             emissive={new THREE.Color(0xffc266)}
             emissiveIntensity={2.8}
-            shininess={24}
-            specular={new THREE.Color(0x142030)}
+            shininess={32}
+            specular={new THREE.Color(0x244060)}
           />
         </mesh>
 
@@ -259,7 +267,7 @@ export function Earth() {
           ref={cloudsMatRef}
           map={cloudsMap}
           transparent
-          opacity={0.22}
+          opacity={0.28}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
         />
