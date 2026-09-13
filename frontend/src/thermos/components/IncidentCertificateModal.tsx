@@ -5,104 +5,12 @@ import { X, Download, Printer, ShieldCheck, FileCode } from "lucide-react";
 import html2canvas from "html2canvas";
 import type { Hotspot } from "../types/hotspot";
 import { getApiBaseUrl } from "../services/api";
+import { resolveGeoHierarchy } from "../../lib/geo/indiaGeoResolver";
 
 interface IncidentCertificateModalProps {
   isOpen: boolean;
   onClose: () => void;
   hotspot: Hotspot | null;
-}
-
-// Deterministic revenue and administrative resolver for Indian territories
-function resolveGeoHierarchy(lat: number, lon: number, regionName?: string) {
-  let state = "Haryana";
-  let stateCode = "HR";
-  let district = "Sonipat";
-  let block = "Ganaur";
-  let village = "Dhanora";
-
-  const reg = (regionName || "").toLowerCase();
-
-  if (reg.includes("sangrur") || (lat >= 29.8 && lat <= 30.5 && lon >= 75.4 && lon <= 76.2)) {
-    state = "Punjab";
-    stateCode = "PB";
-    district = "Sangrur";
-    block = "Sunam";
-    village = "Longowal";
-  } else if (reg.includes("karnal") || (lat >= 29.5 && lat <= 29.9 && lon >= 76.7 && lon <= 77.2)) {
-    state = "Haryana";
-    stateCode = "HR";
-    district = "Karnal";
-    block = "Gharaunda";
-    village = "Bastara";
-  } else if (reg.includes("ludhiana") || (lat >= 30.7 && lat <= 31.1 && lon >= 75.6 && lon <= 76.1)) {
-    state = "Punjab";
-    stateCode = "PB";
-    district = "Ludhiana";
-    block = "Jagraon";
-    village = "Sidhwan Bet";
-  } else if (reg.includes("sonipat") || (lat >= 28.8 && lat <= 29.2 && lon >= 76.8 && lon <= 77.2)) {
-    state = "Haryana";
-    stateCode = "HR";
-    district = "Sonipat";
-    block = "Ganaur";
-    village = "Dhanora";
-  } else if (reg.includes("bathinda") || (lat >= 29.9 && lat <= 30.4 && lon >= 74.8 && lon <= 75.3)) {
-    state = "Punjab";
-    stateCode = "PB";
-    district = "Bathinda";
-    block = "Talwandi Sabo";
-    village = "Raman";
-  } else if (reg.includes("jamnagar") || (lat >= 22.0 && lat <= 22.8 && lon >= 69.8 && lon <= 70.4)) {
-    state = "Gujarat";
-    stateCode = "GJ";
-    district = "Jamnagar";
-    block = "Lalpur";
-    village = "Moti Khavdi";
-  } else if (reg.includes("singrauli") || (lat >= 23.9 && lat <= 24.3 && lon >= 82.4 && lon <= 82.9)) {
-    state = "Madhya Pradesh";
-    stateCode = "MP";
-    district = "Singrauli";
-    block = "Waidhan";
-    village = "Jayant";
-  } else if (reg.includes("ghazipur") || reg.includes("delhi")) {
-    state = "Delhi NCR";
-    stateCode = "DL";
-    district = "East Delhi";
-    block = "Mayur Vihar";
-    village = "Ghazipur Perimeter";
-  } else if (lat >= 29.5 && lat <= 32.5 && lon >= 74.0 && lon <= 77.0) {
-    state = "Punjab";
-    stateCode = "PB";
-    district = "Patiala";
-    block = "Nabha";
-    village = "Rohti Chhanna";
-  } else if (lat >= 27.5 && lat <= 30.8 && lon >= 74.5 && lon <= 77.5) {
-    state = "Haryana";
-    stateCode = "HR";
-    district = "Kaithal";
-    block = "Guhla";
-    village = "Cheeka";
-  } else if (lat >= 23.5 && lat <= 28.5 && lon >= 77.0 && lon <= 84.5) {
-    state = "Uttar Pradesh";
-    stateCode = "UP";
-    district = "Mathura";
-    block = "Chhata";
-    village = "Barsana";
-  } else if (lat < 21.0 && lon < 72.0) {
-    state = "Offshore EEZ";
-    stateCode = "MH-OFF";
-    district = "Mumbai High";
-    block = "Western Offshore Basin";
-    village = "Platform Sector 4";
-  }
-
-  // Generate a deterministic revenue survey / Khasra number
-  const hash = Math.abs(Math.round(lat * 1000) + Math.round(lon * 1000));
-  const khasraA = (hash % 120) + 14;
-  const khasraB = (hash % 6) + 1;
-  const khasraNo = `${khasraA}/${khasraB}`;
-
-  return { state, stateCode, district, block, village, khasraNo, khasraB };
 }
 
 // Export helper to verify crop residue classification

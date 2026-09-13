@@ -20,6 +20,7 @@ import {
   Building2,
   Calendar,
   Check,
+  CheckCircle2,
   ChevronRight,
   Database,
   Download,
@@ -55,6 +56,7 @@ import {
 import { getHotspots, getAlerts, getRegistry, analyzeHotspot, createIncidentReport, classifyCoordinate, CoordinateClassificationResult, getRawFirmsCoordinates, RawFirmsCoordinate, getApiBaseUrl } from "../services/api";
 import { SOSButton } from "../components/SOSButton";
 import { IncidentCertificateModal, isCropBurning } from "../components/IncidentCertificateModal";
+import { getRegionDisplayName, resolveGeoHierarchy } from "../../lib/geo/indiaGeoResolver";
 
 const MapLibreView = dynamic(
   () => import("../components/MapLibreView"),
@@ -223,6 +225,7 @@ export default function Intelligence() {
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
   const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
+  const [recalculatedPointId, setRecalculatedPointId] = useState<string | null>(null);
 
   // On-Demand Coordinate Classifier Modal State
   const [signalModalOpen, setSignalModalOpen] = useState(false);
@@ -275,7 +278,7 @@ export default function Intelligence() {
       id: `sig-${res.latitude.toFixed(4)}-${res.longitude.toFixed(4)}`,
       latitude: res.latitude,
       longitude: res.longitude,
-      region: res.environmental_context?.nearest_facility_name || "Punjab/Haryana Agro-Plain",
+      region: res.environmental_context?.nearest_facility_name || getRegionDisplayName(res.latitude, res.longitude),
       classification: (res.classification as any) || "CROP_RESIDUE",
       confidence: res.confidence_pct,
       classificationConfidence: res.confidence_pct,
@@ -509,7 +512,7 @@ export default function Intelligence() {
     });
   };
 
-  // Run Real-Time Analysis
+  // Run Real-Time Analysis for that point alone
   const handleRunAnalysis = async () => {
     if (!selectedHotspot) return;
     setAnalysisOpen(true);
@@ -518,8 +521,29 @@ export default function Intelligence() {
     try {
       const res = await analyzeHotspot(selectedHotspot);
       setAnalysisResult(res);
-    } catch {
-      // Fallback response
+
+      // Immediately apply recalculated model prediction to the active hotspot and map state
+      const updated: Hotspot = {
+        ...selectedHotspot,
+        classification: res.classification,
+        confidence: res.confidence,
+        classificationConfidence: res.confidence,
+        risk: res.risk,
+        shap_reasons:
+          res.shap_reasons && res.shap_reasons.length > 0
+            ? res.shap_reasons
+            : selectedHotspot.shap_reasons,
+        persistent:
+          res.classification === "PERSISTENT_INDUSTRIAL" ||
+          res.classification === "INDUSTRIAL_ANOMALY",
+        abnormal: res.risk === "Critical",
+      };
+      setSelectedHotspot(updated);
+      setHotspots((prev) => prev.map((h) => (h.id === selectedHotspot.id ? updated : h)));
+      setRecalculatedPointId(selectedHotspot.id);
+    } catch (err) {
+      console.error("Re-inference execution error:", err);
+      // Fallback response for this coordinate
       setAnalysisResult({
         classification: selectedHotspot.classification,
         confidence: selectedHotspot.confidence,
@@ -1062,10 +1086,10 @@ export default function Intelligence() {
                   </span>
                 </div>
                 <h3 style={{ fontSize: "14px", fontWeight: 800, color: "#fff", marginTop: "6px" }}>
-                  Thermal Anomaly ({selectedRawCoord.latitude.toFixed(5)}°N, {selectedRawCoord.longitude.toFixed(5)}°E)
+                  {getRegionDisplayName(selectedRawCoord.latitude, selectedRawCoord.longitude)}
                 </h3>
                 <small style={{ fontSize: "10px", color: "rgba(255,255,255,0.4)" }}>
-                  Event ID: {selectedRawCoord.id} · Sensor: {selectedRawCoord.satellite}
+                  {selectedRawCoord.latitude.toFixed(4)}°N, {selectedRawCoord.longitude.toFixed(4)}°E · Event ID: {selectedRawCoord.id} · Sensor: {selectedRawCoord.satellite}
                 </small>
               </div>
 
@@ -1366,6 +1390,13 @@ export default function Intelligence() {
                 >
                   {analysisLoading ? "Running Fast Inference…" : <><Zap size={14} /> Run Model Re-Inference</>}
                 </button>
+
+                {recalculatedPointId === selectedHotspot.id && (
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "5px", fontSize: "9.5px", color: "#10b981", fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase", padding: "2px 0" }}>
+                    <CheckCircle2 size={12} />
+                    <span>Point Recalculated by Model</span>
+                  </div>
+                )}
 
                 {isCropBurning(selectedHotspot) ? (
                   <button
@@ -1729,8 +1760,34 @@ export default function Intelligence() {
                       ))}
                     </div>
 
-                    <button type="button" className="button button--green button--full" onClick={() => setAnalysisOpen(false)}>
-                      Accept Inference
+                    <button
+                      type="button"
+                      className="button button--green button--full"
+                      onClick={() => {
+                        if (analysisResult && selectedHotspot) {
+                          const updated: Hotspot = {
+                            ...selectedHotspot,
+                            classification: analysisResult.classification,
+                            confidence: analysisResult.confidence,
+                            classificationConfidence: analysisResult.confidence,
+                            risk: analysisResult.risk,
+                            shap_reasons:
+                              analysisResult.shap_reasons && analysisResult.shap_reasons.length > 0
+                                ? analysisResult.shap_reasons
+                                : selectedHotspot.shap_reasons,
+                            persistent:
+                              analysisResult.classification === "PERSISTENT_INDUSTRIAL" ||
+                              analysisResult.classification === "INDUSTRIAL_ANOMALY",
+                            abnormal: analysisResult.risk === "Critical",
+                          };
+                          setSelectedHotspot(updated);
+                          setHotspots((prev) => prev.map((h) => (h.id === selectedHotspot.id ? updated : h)));
+                          setRecalculatedPointId(selectedHotspot.id);
+                        }
+                        setAnalysisOpen(false);
+                      }}
+                    >
+                      Accept & Apply to Location
                     </button>
                   </div>
                 )
@@ -1746,13 +1803,12 @@ export default function Intelligence() {
         isOpen={reportOpen}
         onClose={() => setReportOpen(false)}
         hotspot={
-          selectedHotspot ||
-          (selectedRawCoord
+          isRawApiMode && selectedRawCoord
             ? {
                 id: selectedRawCoord.id,
                 latitude: selectedRawCoord.latitude,
                 longitude: selectedRawCoord.longitude,
-                region: selectedRawCoord.source ? `${selectedRawCoord.source} Detection` : "Satellite Telemetry",
+                region: getRegionDisplayName(selectedRawCoord.latitude, selectedRawCoord.longitude),
                 satellite: selectedRawCoord.source || selectedRawCoord.satellite || "VIIRS (NOAA-20)",
                 brightness: selectedRawCoord.brightness || 330,
                 confidence: selectedRawCoord.confidence || 88,
@@ -1770,7 +1826,31 @@ export default function Intelligence() {
                 acq_date: selectedRawCoord.acq_date,
                 acq_time: selectedRawCoord.acq_time,
               }
-            : null)
+            : selectedHotspot ||
+              (selectedRawCoord
+                ? {
+                    id: selectedRawCoord.id,
+                    latitude: selectedRawCoord.latitude,
+                    longitude: selectedRawCoord.longitude,
+                    region: getRegionDisplayName(selectedRawCoord.latitude, selectedRawCoord.longitude),
+                    satellite: selectedRawCoord.source || selectedRawCoord.satellite || "VIIRS (NOAA-20)",
+                    brightness: selectedRawCoord.brightness || 330,
+                    confidence: selectedRawCoord.confidence || 88,
+                    classification: "CROP_RESIDUE",
+                    classificationConfidence: selectedRawCoord.confidence || 88,
+                    risk: "Moderate",
+                    persistent: false,
+                    abnormal: false,
+                    historicalFrequency: 1,
+                    thermalDeviation: 0,
+                    nearbyIndustrialArea: false,
+                    populationExposure: "Low",
+                    context: [],
+                    frp: selectedRawCoord.frp || 25,
+                    acq_date: selectedRawCoord.acq_date,
+                    acq_time: selectedRawCoord.acq_time,
+                  }
+                : null)
         }
       />
 
