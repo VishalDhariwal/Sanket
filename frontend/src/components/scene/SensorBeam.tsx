@@ -425,31 +425,8 @@ export function SensorBeam() {
         </mesh>
       </group>
 
-      {/* Phase 08 Earth Surface Contact Footprint */}
-      <group ref={p8ContactGlowRef} visible={false}>
-        <mesh position={[0, 0, 0.003]}>
-          <ringGeometry args={[0.032, 0.095, 48]} />
-          <meshBasicMaterial
-            color="#ffffff"
-            transparent
-            opacity={0.4}
-            side={THREE.DoubleSide}
-            depthWrite={false}
-            blending={THREE.AdditiveBlending}
-          />
-        </mesh>
-        <mesh position={[0, 0, 0.005]}>
-          <circleGeometry args={[0.030, 32]} />
-          <meshBasicMaterial
-            color="#ffffff"
-            transparent
-            opacity={0.85}
-            side={THREE.DoubleSide}
-            depthWrite={false}
-            blending={THREE.AdditiveBlending}
-          />
-        </mesh>
-      </group>
+      {/* Phase 08 Earth Surface Contact Footprint — Opaque white filled discs removed so terrain and imagery remain unblocked */}
+      <group ref={p8ContactGlowRef} visible={false} />
 
       {/* ==================================================== */}
       {/* 2. PHASE 14 WIDE OBSERVATION SCAN CONE ASSEMBLY      */}

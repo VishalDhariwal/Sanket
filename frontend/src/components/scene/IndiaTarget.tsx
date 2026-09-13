@@ -54,8 +54,11 @@ export function IndiaTarget() {
     const facingDot = worldNormal.dot(toCamera);
 
     // Modulate visibility based on scroll progress and surface angle
+    // Fades out before descent (p >= 0.52) so 3D rings do not balloon into camera during zoom
     const p = scrollStore.getSmoothed();
-    const scrollFactor = p >= 0.90 ? 0 : THREE.MathUtils.smoothstep(p, 0.45, 0.85);
+    const scrollFactor =
+      THREE.MathUtils.smoothstep(p, 0.28, 0.42) *
+      (1.0 - THREE.MathUtils.smoothstep(p, 0.48, 0.53));
     const facingFactor = THREE.MathUtils.smoothstep(facingDot, 0.0, 0.3);
 
     const targetOpacity = scrollFactor * facingFactor;

@@ -13,7 +13,6 @@ import { scrollStore } from "@/lib/three/scrollStore";
 
 interface HotspotItemProps {
   config: ThermalHotspotConfig;
-  onPrimaryUpdate?: (pos: THREE.Vector3) => void;
 }
 
 function HotspotPoint({ config }: HotspotItemProps) {
@@ -27,13 +26,11 @@ function HotspotPoint({ config }: HotspotItemProps) {
   const isPrimary = config.isPrimary;
   const radius = 2.0;
 
-  // Local position on Earth's surface (altitude 0.010 elevates above terrain and cloud layer)
   const localPos = useMemo(
     () => latLonToVector3(config.latitude, config.longitude, radius, 0.010),
     [config.latitude, config.longitude]
   );
 
-  // Surface tangential orientation
   const quaternion = useMemo(() => {
     const normal = localPos.clone().normalize();
     return new THREE.Quaternion().setFromUnitVectors(
@@ -42,7 +39,6 @@ function HotspotPoint({ config }: HotspotItemProps) {
     );
   }, [localPos]);
 
-  // Scaled dimensions based on primary vs secondary intensity
   const coreRadius = isPrimary ? 0.008 : 0.004;
   const midRadius = isPrimary ? 0.026 : 0.013;
   const haloRadius = isPrimary ? 0.052 : 0.024;
@@ -50,15 +46,14 @@ function HotspotPoint({ config }: HotspotItemProps) {
   useFrame((state) => {
     if (!groupRef.current) return;
 
-    // If this is the primary hotspot, continuously update the global world position
     if (isPrimary) {
       groupRef.current.getWorldPosition(activePrimaryHotspotWorldPosition);
     }
 
     const p = scrollStore.getSmoothed();
 
-    // Hotspots fade out completely before ground descent and remain hidden during return to orbit
-    if (p >= 0.88) {
+    // Hidden in the opening hero (p < 0.45); active only during India descent (0.45 <= p < 0.88)
+    if (p < 0.45 || p >= 0.88) {
       groupRef.current.visible = false;
       opacityRef.current = 0;
       return;
@@ -73,14 +68,16 @@ function HotspotPoint({ config }: HotspotItemProps) {
     const toCamera = state.camera.position.clone().sub(worldPos).normalize();
     const facingDot = worldNormal.dot(toCamera);
 
-    // Hotspots are visible from opening orbit (p = 0) and fade out before cloud descent
-    const fadeOut = 1.0 - THREE.MathUtils.smoothstep(p, 0.80, 0.88);
-    const facingFactor = THREE.MathUtils.smoothstep(facingDot, 0.05, 0.35);
+    // Active during India observation (0.40 <= p < 0.56), smoothly fades out during descent (0.54 to 0.68)
+    // so satellite imagery and terrain remain the unblocked hero
+    const descentFactor =
+      THREE.MathUtils.smoothstep(p, 0.40, 0.52) *
+      (1.0 - THREE.MathUtils.smoothstep(p, 0.54, 0.68));
+    const facingFactor = THREE.MathUtils.smoothstep(facingDot, 0.0, 0.30);
 
-    // Primary point is slightly brighter; secondary points are restrained
-    const baseBrightness = isPrimary ? 1.0 : config.intensity * 0.72;
-    const targetAlpha = fadeOut * facingFactor * baseBrightness;
-    opacityRef.current = THREE.MathUtils.lerp(opacityRef.current, targetAlpha, 0.15);
+    const baseBrightness = isPrimary ? 1.0 : (config.intensity * 0.72);
+    const targetAlpha = descentFactor * facingFactor * baseBrightness;
+    opacityRef.current = THREE.MathUtils.lerp(opacityRef.current, targetAlpha, 0.2);
 
     const op = opacityRef.current;
     if (op <= 0.005) {
@@ -89,15 +86,13 @@ function HotspotPoint({ config }: HotspotItemProps) {
     }
 
     groupRef.current.visible = true;
-    if (haloMatRef.current) haloMatRef.current.opacity = op * (isPrimary ? 0.38 : 0.22);
-    if (midMatRef.current) midMatRef.current.opacity = op * (isPrimary ? 0.75 : 0.48);
-    if (coreMatRef.current) coreMatRef.current.opacity = op * (isPrimary ? 1.0 : 0.85);
+    if (haloMatRef.current) haloMatRef.current.opacity = op * (isPrimary ? 0.30 : 0.18);
+    if (midMatRef.current) midMatRef.current.opacity = op * (isPrimary ? 0.60 : 0.40);
+    if (coreMatRef.current) coreMatRef.current.opacity = op * (isPrimary ? 0.75 : 0.55);
 
-    // Subtle thermal pulse
     if (pulseRef.current) {
       const t = state.clock.getElapsedTime();
-      const pulseScale =
-        1 + Math.sin(t * config.pulseRate + config.latitude) * (isPrimary ? 0.09 : 0.05);
+      const pulseScale = 1 + Math.sin(t * config.pulseRate + config.latitude) * (isPrimary ? 0.09 : 0.05);
       pulseRef.current.scale.set(pulseScale, pulseScale, 1);
     }
   });
@@ -105,7 +100,6 @@ function HotspotPoint({ config }: HotspotItemProps) {
   return (
     <group ref={groupRef} position={localPos} quaternion={quaternion} visible={false}>
       <group ref={pulseRef}>
-        {/* Outer infrared falloff halo */}
         <mesh>
           <ringGeometry args={[midRadius * 0.9, haloRadius, 32]} />
           <meshBasicMaterial
@@ -116,12 +110,9 @@ function HotspotPoint({ config }: HotspotItemProps) {
             side={THREE.DoubleSide}
             depthWrite={false}
             blending={THREE.AdditiveBlending}
-            polygonOffset
-            polygonOffsetFactor={-2}
           />
         </mesh>
 
-        {/* Mid radiant thermal ring */}
         <mesh>
           <ringGeometry args={[coreRadius * 0.85, midRadius, 32]} />
           <meshBasicMaterial
@@ -132,23 +123,20 @@ function HotspotPoint({ config }: HotspotItemProps) {
             side={THREE.DoubleSide}
             depthWrite={false}
             blending={THREE.AdditiveBlending}
-            polygonOffset
-            polygonOffsetFactor={-2.5}
           />
         </mesh>
 
-        {/* Emissive incandescent core pinpoint */}
+        {/* Core ring — stroke only, transparent center, no opaque white disc */}
         <mesh>
-          <circleGeometry args={[coreRadius, 24]} />
+          <ringGeometry args={[coreRadius * 0.35, coreRadius, 24]} />
           <meshBasicMaterial
             ref={coreMatRef}
-            color={isPrimary ? "#ffeedd" : "#ffaa55"}
+            color="#ff8c42"
             transparent
             opacity={0}
             side={THREE.DoubleSide}
             depthWrite={false}
-            polygonOffset
-            polygonOffsetFactor={-3}
+            blending={THREE.AdditiveBlending}
           />
         </mesh>
       </group>
