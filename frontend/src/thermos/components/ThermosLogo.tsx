@@ -44,9 +44,14 @@ export function ThermosLogo({
         />
       </span>
       {!compact && (
-        <span className="thermos-logo__word">
-          <MagneticText>SANKET</MagneticText>
-        </span>
+        <div className="flex flex-col text-left">
+          <span className="thermos-logo__word tracking-[0.22em] font-black text-[15px] leading-none text-white">
+            <MagneticText>SANKET</MagneticText>
+          </span>
+          <span className="text-[7.5px] font-mono tracking-[0.2em] text-zinc-400 uppercase leading-none mt-1 whitespace-nowrap">
+            SATELLITE THERMAL INTELLIGENCE SYSTEM
+          </span>
+        </div>
       )}
     </a>
   );

@@ -6,7 +6,7 @@ import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import * as THREE from "three";
 import Earth from "./Earth";
 import Atmosphere from "./Atmosphere";
-import Stars from "./Stars";
+import GalaxyBackground from "./GalaxyBackground";
 import Satellite from "./Satellite";
 import CameraRig from "./CameraRig";
 import SensorBeam from "./SensorBeam";
@@ -71,7 +71,7 @@ function SceneDirector() {
         <group visible={showBeam}>
           <SensorBeam />
         </group>
-        <Stars count={1000} />
+        <GalaxyBackground />
       </group>
 
       {/* Cloud occlusion overlay moved to DOM layer in SanketExperience */}

@@ -266,7 +266,11 @@ const FILTER_TABS = [
   { id: 'LANDFILL FIRE', label: 'LANDFILL FIRE', pending: true },
 ] as const;
 
-export default function GalleryPage() {
+export interface GalleryPageProps {
+  hideNav?: boolean;
+}
+
+export default function GalleryPage({ hideNav = false }: GalleryPageProps = {}) {
   const [events, setEvents] = useState<FireEvent[]>(FALLBACK_EVENTS);
   const [liveStatus, setLiveStatus] = useState<LiveStatusState>({
     isLive: false,
@@ -507,142 +511,70 @@ export default function GalleryPage() {
     <div className="min-h-screen bg-[#040405] text-zinc-300 font-sans selection:bg-emerald-500/30">
       
       {/* ── TOP NAV ──────────────────────────────────────────────── */}
-      <nav className="fixed top-0 left-0 right-0 h-[60px] bg-[#06080d]/95 backdrop-blur-md border-b border-white/[0.06] z-30 flex items-center justify-between px-6 lg:px-8">
-        <div className="flex items-center gap-3">
-          <div className="w-7 h-7 rounded-full border border-zinc-600 flex items-center justify-center flex-shrink-0">
-            <div className="w-2 h-2 rounded-full bg-emerald-400" />
-          </div>
-          <div>
-            <Link href="/" className="font-sans font-semibold text-[13px] tracking-[0.18em] text-zinc-100 uppercase leading-none hover:text-white transition-colors">
-              SANKET
-            </Link>
-            <div className="font-mono text-[7px] tracking-[0.20em] text-zinc-500 uppercase leading-tight mt-0.5">
-              SATELLITE THERMAL INTELLIGENCE SYSTEM
+      {!hideNav && (
+        <nav className="fixed top-0 left-0 right-0 h-[60px] bg-[#06080d]/95 backdrop-blur-md border-b border-white/[0.06] z-30 flex items-center justify-between px-6 lg:px-8">
+          <div className="flex items-center gap-3">
+            <div className="w-7 h-7 rounded-full border border-zinc-600 flex items-center justify-center flex-shrink-0">
+              <div className="w-2 h-2 rounded-full bg-emerald-400" />
             </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-4">
-          <div className="hidden lg:flex items-center border border-zinc-800/80 bg-[#0a0c10] rounded px-3 py-1.5">
-            <svg className="w-3.5 h-3.5 text-zinc-500 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-            <input
-              type="text"
-              placeholder="Search coords, sat..."
-              className="bg-transparent text-[11px] text-white focus:outline-none w-36 placeholder-zinc-600 font-sans"
-              readOnly
-            />
+            <div>
+              <Link href="/" className="font-sans font-semibold text-[13px] tracking-[0.18em] text-zinc-100 uppercase leading-none hover:text-white transition-colors">
+                SANKET
+              </Link>
+              <div className="font-mono text-[7px] tracking-[0.20em] text-zinc-500 uppercase leading-tight mt-0.5">
+                SATELLITE THERMAL INTELLIGENCE SYSTEM
+              </div>
+            </div>
           </div>
 
-          {/* NASA FIRMS Live NRT Telemetry Status Indicator */}
-          {liveStatus.isLive ? (
-            <div className="flex items-center gap-2 border border-emerald-500/40 rounded px-2.5 py-1.5 bg-[#061410]/80">
-              <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              <span className="font-mono text-[9px] tracking-[0.20em] text-emerald-300 uppercase font-semibold">
-                NASA FIRMS // LIVE NRT
-              </span>
+          <div className="flex items-center gap-4">
+            <div className="hidden lg:flex items-center border border-zinc-800/80 bg-[#0a0c10] rounded px-3 py-1.5">
+              <svg className="w-3.5 h-3.5 text-zinc-500 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+              <input
+                type="text"
+                placeholder="Search coords, sat..."
+                className="bg-transparent text-[11px] text-white focus:outline-none w-36 placeholder-zinc-600 font-sans"
+                readOnly
+              />
             </div>
-          ) : (
-            <div className="flex items-center gap-2 border border-amber-500/40 rounded px-2.5 py-1.5 bg-[#140e06]/80">
-              <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-400" />
-              <span className="font-mono text-[9px] tracking-[0.20em] text-amber-300 uppercase font-semibold">
-                NASA FIRMS // OFFLINE
-              </span>
-            </div>
-          )}
-        </div>
-      </nav>
+
+            {/* NASA FIRMS Live NRT Telemetry Status Indicator */}
+            {liveStatus.isLive ? (
+              <div className="flex items-center gap-2 border border-emerald-500/40 rounded px-2.5 py-1.5 bg-[#061410]/80">
+                <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="font-mono text-[9px] tracking-[0.20em] text-emerald-300 uppercase font-semibold">
+                  NASA FIRMS // LIVE NRT
+                </span>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 border border-amber-500/40 rounded px-2.5 py-1.5 bg-[#140e06]/80">
+                <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-400" />
+                <span className="font-mono text-[9px] tracking-[0.20em] text-amber-300 uppercase font-semibold">
+                  NASA FIRMS // OFFLINE
+                </span>
+              </div>
+            )}
+          </div>
+        </nav>
+      )}
 
       {/* ── MAIN CONTENT AREA ─────────────────────────────────────── */}
-      <main className="pt-[60px] min-h-screen flex flex-col">
+      <main className={`${hideNav ? "pt-0" : "pt-[60px]"} min-h-screen flex flex-col`}>
         
-        {/* ── HERO SECTION ─────────────────────────────────────────── */}
-        <section className="relative min-h-[340px] w-full border-b border-white/[0.06] flex items-center overflow-hidden bg-gradient-to-r from-[#040405] via-[#06080d] to-[#040405]">
-          {/* India Satellite Background Visual (Right side) */}
-          <div className="absolute inset-0 z-0 flex justify-end pointer-events-none">
-            <div className="w-full lg:w-3/5 h-full relative">
-              <div className="absolute inset-0 bg-gradient-to-r from-[#040405] via-[#040405]/80 to-transparent z-10" />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#040405] via-transparent to-[#040405]/70 z-10" />
-              <div
-                className="absolute inset-0 bg-cover bg-center opacity-30 mix-blend-screen"
-                style={{ backgroundImage: "url('/maps/india-satellite.jpg')" }}
-              />
-              {/* Subtle Red/Orange Thermal Hotspot Accents */}
-              <div className="absolute top-[38%] left-[28%] w-1.5 h-1.5 bg-orange-500 rounded-full shadow-[0_0_10px_#f97316] z-20 animate-pulse" />
-              <div className="absolute top-[44%] left-[34%] w-1.5 h-1.5 bg-red-500 rounded-full shadow-[0_0_10px_#ef4444] z-20 animate-pulse" />
-              <div className="absolute top-[58%] left-[24%] w-1 h-1 bg-amber-400 rounded-full shadow-[0_0_8px_#f59e0b] z-20" />
-              <div className="absolute top-[32%] left-[48%] w-2 h-2 bg-red-600 rounded-full shadow-[0_0_12px_#dc2626] z-20 animate-pulse" />
-              <div className="absolute top-[48%] left-[52%] w-1.5 h-1.5 bg-orange-400 rounded-full shadow-[0_0_8px_#fb923c] z-20" />
-            </div>
-          </div>
-
-          <div className="relative z-10 flex flex-col justify-center px-8 lg:px-14 py-10 w-full max-w-5xl">
-            {/* Archive Header + Restrained Live Telemetry Tag */}
-            <div className="flex items-center gap-3 mb-3 flex-wrap">
-              <span className="font-mono text-zinc-500 text-[9px] tracking-[0.34em] uppercase select-none">
-                FIRE EVENT ARCHIVE
-              </span>
-              <span className="text-zinc-700 font-mono text-[9px]">/</span>
-              {liveStatus.isLive ? (
-                <div className="flex items-center gap-2 font-mono text-[9px] text-emerald-400 tracking-wider">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  <span className="font-semibold">{liveStatus.statusText}</span>
-                  {liveStatus.lastUpdated && (
-                    <span className="text-zinc-500">· LAST UPDATED {liveStatus.lastUpdated}</span>
-                  )}
-                  {liveStatus.satellite && (
-                    <span className="text-zinc-600">[{liveStatus.satellite}]</span>
-                  )}
-                </div>
-              ) : (
-                <div className="flex items-center gap-2 font-mono text-[9px] text-amber-400 tracking-wider">
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-                  <span className="font-semibold">NASA FIRMS // OFFLINE</span>
-                  <span className="text-zinc-500">· USING FALLBACK DATA</span>
-                </div>
-              )}
-            </div>
-
-            <h1 className="text-3xl sm:text-4xl lg:text-[46px] font-bold tracking-tight text-white mb-3 max-w-2xl leading-[1.05] uppercase">
-              TRACKING FIRES <br />
-              FOR A SAFER <span className="text-emerald-400">TOMORROW.</span>
-            </h1>
-            <p className="text-zinc-400 text-sm max-w-md mb-8 leading-relaxed">
-              Real fire events. Real data. From space to action.
-            </p>
-
-            {/* 4 Stat Counters */}
-            <div className="flex flex-wrap items-center gap-6 lg:gap-10">
-              <div className="flex flex-col gap-0.5">
-                <span className="text-2xl font-bold font-sans text-white tracking-tight">
-                  {liveStatus.isLive ? `${events.length}+` : '780+'}
-                </span>
-                <span className="text-[9px] text-zinc-500 font-mono tracking-[0.16em] uppercase">
-                  {liveStatus.isLive ? 'ACTIVE DETECTIONS' : 'FIRE EVENTS'}
-                </span>
-              </div>
-              <div className="w-px h-8 bg-zinc-800/80" />
-              <div className="flex flex-col gap-0.5">
-                <span className="text-2xl font-bold font-sans text-white tracking-tight">28+</span>
-                <span className="text-[9px] text-zinc-500 font-mono tracking-[0.16em] uppercase">STATES & UTS</span>
-              </div>
-              <div className="w-px h-8 bg-zinc-800/80" />
-              <div className="flex flex-col gap-0.5">
-                <span className="text-2xl font-bold font-sans text-white tracking-tight">6+</span>
-                <span className="text-[9px] text-zinc-500 font-mono tracking-[0.16em] uppercase">DATA SOURCES</span>
-              </div>
-              <div className="w-px h-8 bg-zinc-800/80" />
-              <div className="flex flex-col gap-0.5">
-                <span className="text-2xl font-bold font-sans text-emerald-400 tracking-tight">100%</span>
-                <span className="text-[9px] text-zinc-500 font-mono tracking-[0.16em] uppercase">SATELLITE-BASED</span>
-              </div>
-            </div>
-          </div>
+        {/* ── HERO SECTION (IMAGE ONLY) ─────────────────────────────── */}
+        <section className="relative w-full bg-[#040405] overflow-hidden">
+          <img
+            src="/images/observatory-hero.png"
+            alt="SANKET Observation Archive"
+            className="w-full h-auto block object-contain"
+            style={{ width: "100%", height: "auto", display: "block" }}
+          />
         </section>
 
         {/* ── FILTER BAR ───────────────────────────────────────────── */}
-        <section className="sticky top-[60px] z-20 bg-[#07090e]/95 backdrop-blur-md border-b border-white/[0.06] px-6 lg:px-8 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 select-none">
+        <section className={`sticky ${hideNav ? "top-[70px]" : "top-[60px]"} z-20 bg-[#07090e]/95 backdrop-blur-md border-b border-white/[0.06] px-6 lg:px-8 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 select-none`}>
           <div className="flex items-center gap-4 overflow-x-auto no-scrollbar">
             <div className="p-1.5 rounded border border-zinc-800 bg-[#0c0e14] text-zinc-400 flex-shrink-0">
               <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">

@@ -181,4 +181,4 @@ export const EARTH_ROTATION = {
   radius: 2.0,
 };
 
-export const SATELLITE_POSITION: [number, number, number] = [-0.40, 0.14, 3.80];
+export const SATELLITE_POSITION: [number, number, number] = [-0.52, 0.20, 3.45];
