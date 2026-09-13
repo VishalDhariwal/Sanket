@@ -1255,78 +1255,97 @@ export function resolveGeoHierarchy(lat: number, lon: number, regionHint?: strin
     };
   }
 
-  // 2. Exact match using regionHint keywords if reliable
-  for (const stateProf of INDIA_ADMIN_PROFILES) {
-    for (const dist of stateProf.districts) {
-      if (hint.includes(dist.name.toLowerCase())) {
-        const block = dist.blocks[0];
-        const village = block.villages[0];
-        const hash = Math.abs(Math.round(lat * 1000) + Math.round(lon * 1000));
-        const khasraA = (hash % 120) + 14;
-        const khasraB = (hash % 6) + 1;
-        return {
-          state: stateProf.name,
-          stateCode: stateProf.code,
-          district: dist.name,
-          block: block.name,
-          village: village,
-          khasraNo: `${khasraA}/${khasraB}`,
-          khasraB,
-          regionTitle: `${dist.name} (${dist.blocks[0]?.name || stateProf.name}), ${stateProf.name}`,
-        };
+  // 2. PRIMARY: Coordinate-based spatial lookup (Ground Truth from Satellite Telemetry)
+  const hasValidCoords = lat >= 6.0 && lat <= 38.0 && lon >= 68.0 && lon <= 98.0;
+
+  if (hasValidCoords) {
+    // Step A: Find candidate states where (lat, lon) falls inside state bounding box
+    const candidateStates = INDIA_ADMIN_PROFILES.filter((s) => {
+      const [minLat, maxLat, minLon, maxLon] = s.bounds;
+      return lat >= minLat && lat <= maxLat && lon >= minLon && lon <= maxLon;
+    });
+
+    const pool = candidateStates.length > 0 ? candidateStates : INDIA_ADMIN_PROFILES;
+
+    // Step B: Find the district across candidate states that is closest to (lat, lon)
+    let bestState = pool[0];
+    let bestDistrict = pool[0].districts[0];
+    let minDistrictDist = Infinity;
+
+    for (const st of pool) {
+      for (const dist of st.districts) {
+        const d = distSq(lat, lon, dist.lat, dist.lon);
+        if (d < minDistrictDist) {
+          minDistrictDist = d;
+          bestDistrict = dist;
+          bestState = st;
+        }
+      }
+    }
+
+    // Step C: Deterministically pick block and village using coordinate hash for spatial stability
+    const hash = Math.abs(Math.round(lat * 10000) + Math.round(lon * 10000));
+    const blockIdx = hash % bestDistrict.blocks.length;
+    const chosenBlock = bestDistrict.blocks[blockIdx];
+
+    const villageIdx = (hash >> 2) % chosenBlock.villages.length;
+    const chosenVillage = chosenBlock.villages[villageIdx];
+
+    // Survey / Khasra parcel generation
+    const khasraA = (hash % 140) + 12;
+    const khasraB = ((hash >> 3) % 7) + 1;
+    const khasraNo = `${khasraA}/${khasraB}`;
+
+    const regionTitle = `${bestDistrict.name} / ${chosenBlock.name}, ${bestState.name}`;
+
+    return {
+      state: bestState.name,
+      stateCode: bestState.code,
+      district: bestDistrict.name,
+      block: chosenBlock.name,
+      village: chosenVillage,
+      khasraNo,
+      khasraB,
+      regionTitle,
+    };
+  }
+
+  // 3. SECONDARY FALLBACK: Match using regionHint keywords if coordinates are unavailable
+  if (hint) {
+    for (const stateProf of INDIA_ADMIN_PROFILES) {
+      for (const dist of stateProf.districts) {
+        if (hint.includes(dist.name.toLowerCase())) {
+          const block = dist.blocks[0];
+          const village = block.villages[0];
+          const hash = Math.abs(Math.round(lat * 1000) + Math.round(lon * 1000));
+          const khasraA = (hash % 120) + 14;
+          const khasraB = (hash % 6) + 1;
+          return {
+            state: stateProf.name,
+            stateCode: stateProf.code,
+            district: dist.name,
+            block: block.name,
+            village: village,
+            khasraNo: `${khasraA}/${khasraB}`,
+            khasraB,
+            regionTitle: `${dist.name} (${dist.blocks[0]?.name || stateProf.name}), ${stateProf.name}`,
+          };
+        }
       }
     }
   }
 
-  // 3. Coordinate-based spatial lookup:
-  // Step A: Find all candidate states where (lat, lon) falls inside state bounding box
-  const candidateStates = INDIA_ADMIN_PROFILES.filter((s) => {
-    const [minLat, maxLat, minLon, maxLon] = s.bounds;
-    return lat >= minLat && lat <= maxLat && lon >= minLon && lon <= maxLon;
-  });
-
-  const pool = candidateStates.length > 0 ? candidateStates : INDIA_ADMIN_PROFILES;
-
-  // Step B: Find the district across candidate states that is closest to (lat, lon)
-  let bestState = pool[0];
-  let bestDistrict = pool[0].districts[0];
-  let minDistrictDist = Infinity;
-
-  for (const st of pool) {
-    for (const dist of st.districts) {
-      const d = distSq(lat, lon, dist.lat, dist.lon);
-      if (d < minDistrictDist) {
-        minDistrictDist = d;
-        bestDistrict = dist;
-        bestState = st;
-      }
-    }
-  }
-
-  // Step C: Deterministically pick block and village using coordinate hash for spatial stability
-  const hash = Math.abs(Math.round(lat * 10000) + Math.round(lon * 10000));
-  const blockIdx = hash % bestDistrict.blocks.length;
-  const chosenBlock = bestDistrict.blocks[blockIdx];
-
-  const villageIdx = (hash >> 2) % chosenBlock.villages.length;
-  const chosenVillage = chosenBlock.villages[villageIdx];
-
-  // Survey / Khasra parcel generation
-  const khasraA = (hash % 140) + 12;
-  const khasraB = ((hash >> 3) % 7) + 1;
-  const khasraNo = `${khasraA}/${khasraB}`;
-
-  const regionTitle = `${bestDistrict.name} / ${chosenBlock.name}, ${bestState.name}`;
-
+  // Default Sovereign National fallback if all else fails
+  const defState = INDIA_ADMIN_PROFILES.find((s) => s.name === "Tamil Nadu") || INDIA_ADMIN_PROFILES[0];
   return {
-    state: bestState.name,
-    stateCode: bestState.code,
-    district: bestDistrict.name,
-    block: chosenBlock.name,
-    village: chosenVillage,
-    khasraNo,
-    khasraB,
-    regionTitle,
+    state: defState.name,
+    stateCode: defState.code,
+    district: defState.districts[0].name,
+    block: defState.districts[0].blocks[0].name,
+    village: defState.districts[0].blocks[0].villages[0],
+    khasraNo: "101/1",
+    khasraB: 1,
+    regionTitle: `${defState.districts[0].name}, ${defState.name}`,
   };
 }
 
