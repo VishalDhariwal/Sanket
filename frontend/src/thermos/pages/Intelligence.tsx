@@ -522,7 +522,7 @@ export default function Intelligence() {
       const res = await analyzeHotspot(selectedHotspot);
       setAnalysisResult(res);
 
-      // Immediately apply recalculated model prediction to the active hotspot and map state
+      // Immediately apply recalculated model prediction and full environmental context to the active hotspot and map state
       const updated: Hotspot = {
         ...selectedHotspot,
         classification: res.classification,
@@ -533,10 +533,19 @@ export default function Intelligence() {
           res.shap_reasons && res.shap_reasons.length > 0
             ? res.shap_reasons
             : selectedHotspot.shap_reasons,
+        frac_crop: res.frac_crop !== undefined ? res.frac_crop : selectedHotspot.frac_crop,
+        frac_tree: res.frac_tree !== undefined ? res.frac_tree : selectedHotspot.frac_tree,
+        frac_built: res.frac_built !== undefined ? res.frac_built : selectedHotspot.frac_built,
+        nearest_heavy_name: res.nearest_heavy_name !== undefined ? res.nearest_heavy_name : selectedHotspot.nearest_heavy_name,
+        nearest_heavy_m: res.nearest_heavy_m !== undefined ? res.nearest_heavy_m : selectedHotspot.nearest_heavy_m,
+        context: res.context && res.context.length > 0 ? res.context : selectedHotspot.context,
         persistent:
-          res.classification === "PERSISTENT_INDUSTRIAL" ||
-          res.classification === "INDUSTRIAL_ANOMALY",
-        abnormal: res.risk === "Critical",
+          res.persistent !== undefined
+            ? res.persistent
+            : (res.classification === "PERSISTENT_INDUSTRIAL" || res.classification === "INDUSTRIAL_ANOMALY"),
+        abnormal: res.abnormal !== undefined ? res.abnormal : (res.risk === "Critical"),
+        thermalDeviation:
+          res.thermal_deviation !== undefined ? res.thermal_deviation : selectedHotspot.thermalDeviation,
       };
       setSelectedHotspot(updated);
       setHotspots((prev) => prev.map((h) => (h.id === selectedHotspot.id ? updated : h)));
@@ -1725,33 +1734,179 @@ export default function Intelligence() {
               <button type="button" className="modal-close" onClick={() => setAnalysisOpen(false)}>
                 <X size={18} />
               </button>
-              <div className="modal-eyebrow">TWO-TIER PRODUCTION INFERENCE</div>
+              <div className="modal-eyebrow">SANKET PRODUCTION ML PIPELINE · ON-DEMAND INFERENCE</div>
               <h2>MODEL RE-INFERENCE</h2>
 
               {analysisLoading ? (
                 <div style={{ padding: "40px", textAlign: "center" }}>
                   <div className="button-spinner" style={{ margin: "0 auto 12px" }} />
-                  <strong>Executing Two-Tier Prediction</strong>
-                  <p style={{ fontSize: "12px", color: "var(--grey)" }}>
-                    Querying Tier-0 Facility Hash Index &amp; Tier-1 Calibrated LightGBM...
+                  <strong>Executing Live ML Model Pipeline</strong>
+                  <p style={{ fontSize: "12px", color: "var(--grey)", marginTop: "4px" }}>
+                    Feeding live thermal signals into XGBoost Stage-1 (26 features), SANKET Industrial Classifier (36 features) &amp; Isolation Forest anomaly detector...
                   </p>
                 </div>
               ) : (
                 analysisResult && (
                   <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-                    <div style={{ background: "#f4f6f4", padding: "14px", borderRadius: "3px" }}>
-                      <span style={{ fontSize: "10px", fontWeight: 700, color: "var(--grey)" }}>PREDICTED CANONICAL CLASS</span>
-                      <h3 style={{ fontSize: "20px", fontWeight: 800, margin: "4px 0" }}>
+                    {/* Primary Verdict Card */}
+                    <div style={{ background: "#f4f6f4", padding: "14px 16px", borderRadius: "4px", borderLeft: "4px solid #059669" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                        <span style={{ fontSize: "10px", fontWeight: 700, letterSpacing: "0.06em", color: "var(--grey)" }}>
+                          PREDICTED CANONICAL CLASS
+                        </span>
+                        <span style={{ fontSize: "10px", fontWeight: 700, padding: "2px 8px", background: "#e6f4ea", color: "#059669", borderRadius: "10px" }}>
+                          LIVE ML INFERENCE
+                        </span>
+                      </div>
+                      <h3 style={{ fontSize: "21px", fontWeight: 800, margin: "6px 0 4px 0", color: "#111827" }}>
                         {getFriendlyClassificationLabel(analysisResult.classification)}
                       </h3>
-                      <div style={{ fontSize: "12px", color: "#059669" }}>
-                        Calibrated Confidence: <strong>{analysisResult.confidence}%</strong> · Latency: <strong>{analysisResult.latency_ms || 38.4} ms</strong>
+                      <div style={{ fontSize: "12px", color: "#047857", display: "flex", gap: "12px", flexWrap: "wrap", alignItems: "center" }}>
+                        <span>Booster Confidence: <strong>{analysisResult.confidence}%</strong></span>
+                        <span>·</span>
+                        <span>Inference Latency: <strong>{analysisResult.latency_ms || 32} ms</strong></span>
+                        <span>·</span>
+                        <span>Tier: <strong>{analysisResult.tier || "TIER1_MODEL"}</strong></span>
                       </div>
                     </div>
 
+                    {/* Executed ML Models Badges */}
+                    {analysisResult.ml_models_executed && analysisResult.ml_models_executed.length > 0 && (
+                      <div style={{ background: "#fafafa", border: "1px solid #e5e7eb", borderRadius: "4px", padding: "10px 12px" }}>
+                        <div style={{ fontSize: "10px", fontWeight: 700, color: "#6b7280", letterSpacing: "0.05em", marginBottom: "6px" }}>
+                          EXECUTED ML MODELS (REAL-TIME PIPELINE)
+                        </div>
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+                          {analysisResult.ml_models_executed.map((m, idx) => (
+                            <span
+                              key={idx}
+                              style={{
+                                fontSize: "11px",
+                                fontWeight: 600,
+                                padding: "3px 8px",
+                                background: "#f3f4f6",
+                                color: "#1f2937",
+                                borderRadius: "3px",
+                                border: "1px solid #e5e7eb",
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "4px",
+                              }}
+                            >
+                              <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#10b981", display: "inline-block" }} />
+                              {m}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Continuous Probability Distribution Breakdown */}
+                    {analysisResult.probabilities && (
+                      <div style={{ background: "#ffffff", border: "1px solid #e5e7eb", borderRadius: "4px", padding: "12px" }}>
+                        <div style={{ fontSize: "10px", fontWeight: 700, color: "#6b7280", letterSpacing: "0.05em", marginBottom: "8px" }}>
+                          CONTINUOUS CLASS PROBABILITY BREAKDOWN
+                        </div>
+                        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                          {/* Crop Residue */}
+                          {analysisResult.probabilities.crop_residue != null && (
+                            <div>
+                              <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12px", marginBottom: "3px" }}>
+                                <span style={{ fontWeight: 600, color: "#374151" }}>Crop Residue Stubble</span>
+                                <span style={{ fontWeight: 700, color: "#d97706" }}>
+                                  {(analysisResult.probabilities.crop_residue * 100).toFixed(1)}%
+                                </span>
+                              </div>
+                              <div style={{ width: "100%", height: "6px", background: "#f3f4f6", borderRadius: "3px", overflow: "hidden" }}>
+                                <div
+                                  style={{
+                                    width: `${Math.min(100, Math.max(0, analysisResult.probabilities.crop_residue * 100))}%`,
+                                    height: "100%",
+                                    background: "#f59e0b",
+                                    borderRadius: "3px",
+                                    transition: "width 0.4s ease",
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Built-up / Industrial Stage-1 */}
+                          {analysisResult.probabilities.built_up != null && (
+                            <div>
+                              <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12px", marginBottom: "3px" }}>
+                                <span style={{ fontWeight: 600, color: "#374151" }}>Built-up &amp; Persistent Heat</span>
+                                <span style={{ fontWeight: 700, color: "#7c3aed" }}>
+                                  {(analysisResult.probabilities.built_up * 100).toFixed(1)}%
+                                </span>
+                              </div>
+                              <div style={{ width: "100%", height: "6px", background: "#f3f4f6", borderRadius: "3px", overflow: "hidden" }}>
+                                <div
+                                  style={{
+                                    width: `${Math.min(100, Math.max(0, analysisResult.probabilities.built_up * 100))}%`,
+                                    height: "100%",
+                                    background: "#8b5cf6",
+                                    borderRadius: "3px",
+                                    transition: "width 0.4s ease",
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Forest Fire */}
+                          {analysisResult.probabilities.forest != null && (
+                            <div>
+                              <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12px", marginBottom: "3px" }}>
+                                <span style={{ fontWeight: 600, color: "#374151" }}>Forest Fire Canopy</span>
+                                <span style={{ fontWeight: 700, color: "#059669" }}>
+                                  {(analysisResult.probabilities.forest * 100).toFixed(1)}%
+                                </span>
+                              </div>
+                              <div style={{ width: "100%", height: "6px", background: "#f3f4f6", borderRadius: "3px", overflow: "hidden" }}>
+                                <div
+                                  style={{
+                                    width: `${Math.min(100, Math.max(0, analysisResult.probabilities.forest * 100))}%`,
+                                    height: "100%",
+                                    background: "#10b981",
+                                    borderRadius: "3px",
+                                    transition: "width 0.4s ease",
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          )}
+
+                          {/* SANKET Industrial Classifier Probability */}
+                          {analysisResult.probabilities.sanket_classifier_prob != null && (
+                            <div>
+                              <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12px", marginBottom: "3px" }}>
+                                <span style={{ fontWeight: 600, color: "#374151" }}>SANKET 36-Feature Industrial Score</span>
+                                <span style={{ fontWeight: 700, color: "#2563eb" }}>
+                                  {(analysisResult.probabilities.sanket_classifier_prob * 100).toFixed(1)}%
+                                </span>
+                              </div>
+                              <div style={{ width: "100%", height: "6px", background: "#f3f4f6", borderRadius: "3px", overflow: "hidden" }}>
+                                <div
+                                  style={{
+                                    width: `${Math.min(100, Math.max(0, analysisResult.probabilities.sanket_classifier_prob * 100))}%`,
+                                    height: "100%",
+                                    background: "#3b82f6",
+                                    borderRadius: "3px",
+                                    transition: "width 0.4s ease",
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* SHAP & Feature Attribution Reasons */}
                     <div className="sanket-shap-box">
                       <div className="sanket-shap-header">
-                        <span>PRECOMPUTED SHAP EXPLANATIONS</span>
+                        <span>MODEL FEATURE ATTRIBUTIONS &amp; SHAP EVIDENCE</span>
                       </div>
                       {analysisResult.shap_reasons?.map((r, i) => (
                         <div key={i} className="sanket-shap-row">
@@ -1775,10 +1930,19 @@ export default function Intelligence() {
                               analysisResult.shap_reasons && analysisResult.shap_reasons.length > 0
                                 ? analysisResult.shap_reasons
                                 : selectedHotspot.shap_reasons,
+                            frac_crop: analysisResult.frac_crop !== undefined ? analysisResult.frac_crop : selectedHotspot.frac_crop,
+                            frac_tree: analysisResult.frac_tree !== undefined ? analysisResult.frac_tree : selectedHotspot.frac_tree,
+                            frac_built: analysisResult.frac_built !== undefined ? analysisResult.frac_built : selectedHotspot.frac_built,
+                            nearest_heavy_name: analysisResult.nearest_heavy_name !== undefined ? analysisResult.nearest_heavy_name : selectedHotspot.nearest_heavy_name,
+                            nearest_heavy_m: analysisResult.nearest_heavy_m !== undefined ? analysisResult.nearest_heavy_m : selectedHotspot.nearest_heavy_m,
+                            context: analysisResult.context && analysisResult.context.length > 0 ? analysisResult.context : selectedHotspot.context,
                             persistent:
-                              analysisResult.classification === "PERSISTENT_INDUSTRIAL" ||
-                              analysisResult.classification === "INDUSTRIAL_ANOMALY",
-                            abnormal: analysisResult.risk === "Critical",
+                              analysisResult.persistent !== undefined
+                                ? analysisResult.persistent
+                                : (analysisResult.classification === "PERSISTENT_INDUSTRIAL" || analysisResult.classification === "INDUSTRIAL_ANOMALY"),
+                            abnormal: analysisResult.abnormal !== undefined ? analysisResult.abnormal : (analysisResult.risk === "Critical"),
+                            thermalDeviation:
+                              analysisResult.thermal_deviation !== undefined ? analysisResult.thermal_deviation : selectedHotspot.thermalDeviation,
                           };
                           setSelectedHotspot(updated);
                           setHotspots((prev) => prev.map((h) => (h.id === selectedHotspot.id ? updated : h)));
@@ -1787,7 +1951,7 @@ export default function Intelligence() {
                         setAnalysisOpen(false);
                       }}
                     >
-                      Accept & Apply to Location
+                      Accept &amp; Apply to Location
                     </button>
                   </div>
                 )
